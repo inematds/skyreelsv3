@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkyReels V3 — INEMA Web UI para produção de vídeo em batch</title>
+<meta name="description" content="Fork do SkyReels V3 com Web UI completa: geração de vídeo por referência, extensão e talking avatar, filas nomeadas para episódios, import via JSON e finalização automática com ffmpeg.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0c0c10; --bg2:#14141b; --card:#16161e; --line:#272730;
+    --txt:#e9e9ee; --mut:#9a9aa6; --amb:#E2A23B; --amb2:#f0c070; --sky:#38bdf8;
+    color-scheme:dark;
+  }
+  body.light{
+    --bg:#f6f7f9; --bg2:#eceef2; --card:#ffffff; --line:#e1e3ea;
+    --txt:#1a1a22; --mut:#5b5b68; --amb:#b9791d; --amb2:#a16207; --sky:#0369a1;
+    color-scheme:light;
+  }
+  body.light .hero .glow{opacity:.5}
+  body.light pre{background:#0e0e14;color:#d6d6e0}
+  body.light pre .c{color:#8a8a98}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.65 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  h1,h2,h3{font-family:Sora,sans-serif;line-height:1.15;margin:0}
+  a{color:var(--amb);text-decoration:none}
+  code,pre{font-family:"JetBrains Mono",monospace}
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px}
+  .mut{color:var(--mut)} .amb{color:var(--amb)}
+  .chip{display:inline-block;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--amb);font-weight:600;font-family:Sora}
+  nav{position:sticky;top:0;z-index:30;backdrop-filter:blur(12px);background:rgba(12,12,16,.78);border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;align-items:center;gap:22px;height:60px}
+  nav .brand{display:flex;align-items:center;gap:8px;font-family:Sora;font-weight:800;letter-spacing:-.02em;color:var(--amb)}
+  nav .brand .emoji{font-size:1.25rem}
+  nav .sep{color:var(--mut);opacity:.45}
+  nav .inema{color:var(--sky);font-weight:600;font-size:.88rem;font-family:Sora}
+  nav .inema:hover{filter:brightness(1.15)}
+  nav .links{margin-left:auto;display:flex;align-items:center;gap:20px;font-size:.92rem}
+  nav .links a.sec{color:var(--mut)} nav .links a.sec:hover{color:var(--txt)}
+  .tgl{background:var(--bg2);border:1px solid var(--line);color:var(--txt);width:38px;height:38px;border-radius:10px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:1.05rem}
+  .tgl:hover{border-color:var(--amb)}
+  .btn{display:inline-block;background:var(--amb);color:#1a1206;font-weight:600;padding:.6em 1.05em;border-radius:10px;font-family:Sora}
+  .btn.ghost{background:transparent;color:var(--txt);border:1px solid var(--line)}
+  @media(max-width:760px){nav .links a.sec{display:none}}
+  .hero{position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
+  .hero .glow{position:absolute;inset:-40% -20% auto auto;width:70%;height:600px;background:radial-gradient(closest-side,rgba(226,162,59,.22),transparent 70%);pointer-events:none}
+  .hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;padding:74px 22px}
+  .hero h1{font-size:clamp(2.2rem,5vw,3.5rem);font-weight:800;letter-spacing:-.025em}
+  .hero p.lead{font-size:1.18rem;color:var(--mut);margin:1.1em 0 1.6em;max-width:34ch}
+  .hero .cta{display:flex;gap:12px;flex-wrap:wrap}
+  .hero figure{margin:0;border-radius:16px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 80px -30px #000}
+  .hero figure img{width:100%;display:block}
+  @media(max-width:780px){.hero .wrap{grid-template-columns:1fr;padding:48px 22px}}
+  section{padding:62px 0;border-bottom:1px solid var(--line)}
+  section h2{font-size:clamp(1.5rem,3.4vw,2.1rem);font-weight:800;letter-spacing:-.02em}
+  section .sub{color:var(--mut);margin:.6em 0 2em;max-width:62ch}
+  .grid{display:grid;gap:16px}
+  .g3{grid-template-columns:repeat(3,1fr)} .g4{grid-template-columns:repeat(4,1fr)} .g2{grid-template-columns:repeat(2,1fr)}
+  @media(max-width:820px){.g3,.g4{grid-template-columns:1fr 1fr}}
+  @media(max-width:540px){.g2,.g3,.g4{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+  .card h3{font-size:1.05rem;margin-bottom:.4em}
+  .card p{color:var(--mut);font-size:.92rem;margin:0}
+  .num{display:inline-flex;width:30px;height:30px;align-items:center;justify-content:center;border-radius:8px;background:rgba(226,162,59,.14);color:var(--amb);font-family:Sora;font-weight:800;font-size:.9rem;margin-bottom:.7em}
+  .flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+  .flow span{background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:.45em .9em;font-size:.85rem;font-family:Sora;font-weight:600}
+  .flow .arr{color:var(--amb);border:none;background:none;padding:0 .1em}
+  pre{background:#0a0a0e;border:1px solid var(--line);border-radius:12px;padding:16px 18px;overflow:auto;font-size:.86rem;line-height:1.6;color:#d6d6e0}
+  pre .c{color:#6f6f7c} pre .k{color:var(--amb2)} pre .s{color:#9ece6a}
+  .step{display:grid;grid-template-columns:46px 1fr;gap:16px;margin-bottom:26px}
+  .step .b{width:46px;height:46px;border-radius:12px;background:var(--amb);color:#1a1206;font-family:Sora;font-weight:800;font-size:1.25rem;display:flex;align-items:center;justify-content:center}
+  .step h3{font-size:1.12rem;margin-bottom:.3em}
+  .step p{color:var(--mut);margin:.2em 0 .7em}
+  .ex{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:680px){.ex{grid-template-columns:1fr}}
+  .ex figure{margin:0;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+  .ex figure img{width:100%;display:block}
+  .ex figcaption{padding:12px 14px;font-size:.88rem;color:var(--mut);background:var(--card)}
+  .phase{display:flex;gap:14px;padding:16px 0;border-bottom:1px solid var(--line)}
+  .phase:last-child{border:none}
+  .phase .tag{flex:0 0 92px;font-family:Sora;font-weight:800;color:var(--amb)}
+  .phase .d strong{display:block;margin-bottom:.2em}
+  .phase .d span{color:var(--mut);font-size:.92rem}
+  footer{padding:46px 0;text-align:center;color:var(--mut);font-size:.9rem}
+  .pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:.3em .8em;font-size:.78rem;color:var(--mut);margin:0 4px}
+</style>
+</head>
+<body>
+
+<nav><div class="wrap">
+  <a class="brand" href="#top"><span class="emoji">🎞️</span> SkyReels V3</a>
+  <span class="sep">|</span>
+  <a class="inema" href="https://inema.club" target="_blank" rel="noopener">INEMA.CLUB</a>
+  <div class="links">
+    <a class="sec" href="#oque">O que é</a>
+    <a class="sec" href="#fluxo">Como funciona</a>
+    <a class="sec" href="#guia">Guia de uso</a>
+    <a class="sec" href="#exemplos">Exemplos</a>
+    <a class="sec" href="#roadmap">Roadmap</a>
+    <button class="tgl" id="themeToggle" aria-label="Alternar tema" title="Alternar tema">🌙</button>
+    <a class="btn" href="https://github.com/inematds/skyreelsv3" target="_blank" rel="noopener">GitHub</a>
+  </div>
+</div></nav>
+
+<header class="hero" id="top">
+  <div class="glow"></div>
+  <div class="wrap">
+    <div>
+      <span class="chip">Fork do SkyReels V3 · Web UI · produção em batch</span>
+      <h1>Geração de vídeo por <span class="amb">episódios</span>, com Web UI completa</h1>
+      <p class="lead">Fork do SkyReels V3 com interface web para produzir séries animadas em escala: filas nomeadas com dezenas de cenas, talking avatar, import via JSON e finalização automática.</p>
+      <div class="cta">
+        <a class="btn" href="#guia">Começar o guia</a>
+        <a class="btn ghost" href="https://github.com/inematds/skyreelsv3" target="_blank" rel="noopener">Ver no GitHub</a>
+      </div>
+    </div>
+    <figure><pre><span class="c"># clona, cria o venv e sobe a Web UI</span>
+<span class="k">git clone</span> <span class="s">https://github.com/inematds/skyreelsv3</span>
+<span class="k">python3.12 -m venv</span> .venv && <span class="k">source</span> .venv/bin/activate
+<span class="k">pip install</span> -r requirements.txt
+<span class="k">python</span> webui/app.py  <span class="c"># http://localhost:7860</span></pre></figure>
+  </div>
+</header>
+
+<section id="oque"><div class="wrap">
+  <span class="chip">O que é</span>
+  <h2>SkyReels V3 com uma camada de produção por cima</h2>
+  <p class="sub">Fork do modelo de geração de vídeo SkyReels V3 (Skywork AI) com uma Web UI construída para produção em escala — especialmente séries com múltiplos personagens e cenas. A interface continua 100% utilizável standalone e também é consumida pela plataforma imkt4 como worker de geração por roteiro.</p>
+  <div class="grid g3">
+    <div class="card"><h3>🎞️ 4 tipos de task</h3><p>reference_to_video (14B), single_shot_extension e shot_switching_extension (14B) e talking_avatar (19B) — imagem de personagem + áudio MP3 vira vídeo falante.</p></div>
+    <div class="card"><h3>🎞️ Filas nomeadas (batch)</h3><p>Named Queues com dezenas de cenas, controle por cena, retomada após erro e edição de prompt / seed / resolução em runtime.</p></div>
+    <div class="card"><h3>🎞️ Import por JSON + finalização</h3><p>Importe um episódio inteiro (uma cena por objeto, tipos mistos) e ao final concatene as cenas concluídas num MP4 via ffmpeg.</p></div>
+  </div>
+</div></section>
+
+<section id="fluxo"><div class="wrap">
+  <span class="chip">Como funciona</span>
+  <h2>Do JSON do episódio ao vídeo final</h2>
+  <p class="sub">Você importa um array de cenas como fila nomeada, executa as cenas idle em sequência (pulando erros), repete a partir do erro se preciso e finaliza concatenando tudo.</p>
+  <div class="flow">
+    <span>JSON do episódio</span><span class="arr">→</span>
+    <span>Fila nomeada</span><span class="arr">→</span>
+    <span>▶ Continuar (cenas idle)</span><span class="arr">→</span>
+    <span>↩ Repetir do erro</span><span class="arr">→</span>
+    <span>🎬 Finalizar (ffmpeg)</span><span class="arr">→</span>
+    <span>MP4 final</span>
+  </div>
+  <div class="grid g3" style="margin-top:26px">
+    <div class="card"><h3>Assets reutilizáveis</h3><p>Cenários, retratos de personagens e áudios ficam em <code>uploads/&lt;projeto&gt;/&lt;episodio&gt;/</code> — personagens são reusados entre cenas.</p></div>
+    <div class="card"><h3>Modos de memória</h3><p>Completo (multi-GPU), <code>--offload</code> (GPU única ≥ 20 GB) e <code>--low_vram</code> (FP8 + block offload, GPU &lt; 24 GB). talking_avatar exige low_vram em GPUs pequenas.</p></div>
+    <div class="card"><h3>API REST (PATCH)</h3><p>Altere parâmetros de uma cena específica via <code>PATCH /nqueues/&lt;fila&gt;/jobs/&lt;job&gt;</code> sem reiniciar o servidor.</p></div>
+  </div>
+</div></section>
+
+<section id="pre"><div class="wrap">
+  <span class="chip">Pré-requisitos</span>
+  <h2>O que você precisa antes de gerar</h2>
+  <p class="sub">Python 3.12 e uma GPU compatível. Os modelos do SkyReels V3 são baixados automaticamente do HuggingFace na primeira execução.</p>
+  <div class="grid g3">
+    <div class="card"><h3>Python 3.12 + venv</h3><p>Crie e ative o ambiente virtual antes de instalar.</p><pre><span class="k">python3.12 -m venv</span> .venv
+<span class="k">source</span> .venv/bin/activate
+<span class="k">pip install</span> -r requirements.txt</pre></div>
+    <div class="card"><h3>Extras recomendados</h3><p>flash-attn (atenção), xfuser (multi-GPU) e torchao (FP8 / Low VRAM).</p><pre><span class="k">pip install</span> flash-attn --no-build-isolation
+<span class="k">pip install</span> xfuser torchao</pre></div>
+    <div class="card"><h3>Low VRAM</h3><p>Para GPUs &lt; 24 GB, exporte a alocação expansível antes de rodar.</p><pre><span class="k">export</span> PYTORCH_CUDA_ALLOC_CONF=<span class="s">"expandable_segments:True"</span></pre></div>
+  </div>
+</div></section>
+
+<section id="guia"><div class="wrap">
+  <span class="chip">Guia de uso · passo a passo</span>
+  <h2>Do clone ao episódio gerado</h2>
+  <p class="sub">Suba a Web UI, organize os assets, importe o JSON do episódio e finalize. Também dá para gerar uma cena avulsa pela CLI.</p>
+
+  <div class="step"><div class="b">1</div><div>
+    <h3>Instalar e subir a Web UI</h3>
+    <p>Os modelos baixam sozinhos na primeira execução.</p>
+<pre><span class="k">git clone https://github.com/inematds/skyreelsv3</span> && <span class="k">cd</span> skyreelsv3
+<span class="k">python3.12 -m venv</span> .venv && <span class="k">source</span> .venv/bin/activate
+<span class="k">pip install</span> -r requirements.txt
+<span class="k">python</span> webui/app.py  <span class="c"># http://localhost:7860</span></pre>
+  </div></div>
+
+  <div class="step"><div class="b">2</div><div>
+    <h3>Organizar os assets</h3>
+    <p>Cenários, retratos e áudios por projeto e episódio. Atenção: caminhos em <code>ref_imgs</code> não podem conter vírgulas (a CLI usa vírgula como separador).</p>
+<pre><span class="c"># uploads/&lt;projeto&gt;/&lt;episodio&gt;/</span>
+cena01.png  personagem_a.png  c01_a_linha1.mp3</pre>
+  </div></div>
+
+  <div class="step"><div class="b">3</div><div>
+    <h3>Importar o episódio (JSON)</h3>
+    <p>Um array de cenas vira uma fila nomeada. Tipos de task podem ser misturados no mesmo arquivo.</p>
+<pre><span class="c"># na aba Fila → ↑ Importar</span>
+[{<span class="s">"label"</span>:<span class="s">"C01-A · Corredor"</span>,<span class="s">"task_type"</span>:<span class="s">"reference_to_video"</span>,
+  <span class="s">"prompt"</span>:<span class="s">"..."</span>,<span class="s">"resolution"</span>:<span class="s">"540P"</span>,<span class="s">"duration"</span>:4,
+  <span class="s">"ref_imgs"</span>:[<span class="s">"uploads/proj/cena01.png"</span>]}]</pre>
+  </div></div>
+
+  <div class="step"><div class="b">4</div><div>
+    <h3>Rodar a fila</h3>
+    <p>▶ Continuar executa as cenas idle em sequência; ↩ Repetir do erro retoma daquele ponto; ✏️ edita prompt / seed / resolução em runtime.</p>
+<pre><span class="c"># ações por fila</span>
+▶ Continuar  ↩ Repetir do erro  ↺ Reiniciar  🎬 Finalizar</pre>
+  </div></div>
+
+  <div class="step"><div class="b">5</div><div>
+    <h3>Finalizar o episódio</h3>
+    <p>🎬 Finalizar concatena todas as cenas <code>done</code> num único MP4 via ffmpeg.</p>
+<pre><span class="c"># saída final na galeria de vídeos</span>
+🎬 Finalizar → episodio_final.mp4</pre>
+  </div></div>
+
+  <div class="step"><div class="b">6</div><div>
+    <h3>(Opcional) Gerar uma cena via CLI</h3>
+    <p>Útil para testes pontuais; a saída vai para <code>result/&lt;task_type&gt;/</code>.</p>
+<pre><span class="k">python3</span> generate_video.py \
+  --task_type talking_avatar \
+  --input_image personagem.png --input_audio fala.mp3 \
+  --resolution 480P --seed 42 --low_vram</pre>
+  </div></div>
+</div></section>
+
+<section id="exemplos"><div class="wrap">
+  <span class="chip">Exemplos</span>
+  <h2>Casos de uso</h2>
+  <p class="sub">Pensado para séries animadas com muitos personagens e falas, mas também serve geração avulsa.</p>
+  <div class="grid g2">
+    <div class="card"><h3>Episódio completo</h3><p>O exemplo em <code>doc/</code> traz um episódio com 59 cenas (21 reference_to_video + 38 talking_avatar) num único JSON.</p></div>
+    <div class="card"><h3>Talking avatar</h3><p>Imagem de retrato + áudio MP3 (até 200 s) gera o vídeo falante; em GPU pequena, sempre com <code>--low_vram</code> e resolução 480P ou 720P.</p></div>
+    <div class="card"><h3>Extensão de plano</h3><p>single_shot_extension e shot_switching_extension estendem um vídeo de entrada mantendo continuidade.</p></div>
+    <div class="card"><h3>Worker do imkt4</h3><p>Desde a v3.49, a Web UI expõe <code>/health</code> e webhook callback em <code>/nqueues/&lt;id&gt;/run?callback_url=...</code> para orquestração multi-tenant.</p></div>
+  </div>
+</div></section>
+
+<section id="roadmap"><div class="wrap">
+  <span class="chip">Roadmap</span>
+  <h2>Estado e evolução</h2>
+  <p class="sub">O fork foca em transformar o SkyReels V3 numa ferramenta de produção de episódios, mantendo compatibilidade standalone e integração com o imkt4.</p>
+  <div class="phase"><div class="tag">Pronto</div><div class="d"><strong>Web UI de produção</strong><span>Geração individual e em fila, named queues, talking avatar, import JSON, edição em runtime, finalização ffmpeg e galeria de vídeos.</span></div></div>
+  <div class="phase"><div class="tag">Em uso</div><div class="d"><strong>Integração com imkt4</strong><span><code>/health</code>, webhook callback e resume-from-error para uso como worker macro de geração por roteiro.</span></div></div>
+  <div class="phase"><div class="tag">Base</div><div class="d"><strong>Modelos SkyReels V3</strong><span>R2V-14B, V2V-14B e A2V-19B, baixados do HuggingFace, com modos Completo / Offload / Low VRAM.</span></div></div>
+  <div class="phase"><div class="tag">Contínuo</div><div class="d"><strong>Acompanhar o upstream</strong><span>Baseado no SkyReels V3 da Skywork AI, com Wan 2.1, MultiTalk, xDiT e diffusers nos ombros.</span></div></div>
+</div></section>
+
+<footer>
+  <div class="wrap">
+    <div class="pill">Python 3.12 · PyTorch</div><div class="pill">SkyReels V3 · diffusers</div><div class="pill">Web UI · ffmpeg</div>
+    <p style="margin-top:18px">SkyReels V3 — INEMA Web UI · produção de vídeo em batch ·
+      <a href="https://github.com/inematds/skyreelsv3">github.com/inematds/skyreelsv3</a> ·
+      <a href="https://inema.club">INEMA.CLUB</a></p>
+  </div>
+</footer>
+
+<script>
+  (function(){
+    var KEY='skyreelsv3-theme';
+    var b=document.body, t=document.getElementById('themeToggle');
+    if(localStorage.getItem(KEY)==='light'){ b.classList.add('light'); t.textContent='☀️'; }
+    t.addEventListener('click',function(){
+      var light=b.classList.toggle('light');
+      t.textContent=light?'☀️':'🌙';
+      localStorage.setItem(KEY, light?'light':'dark');
+    });
+  })();
+</script>
+</body>
+</html>
